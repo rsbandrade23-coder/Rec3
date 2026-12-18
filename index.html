@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14241f">
+  <title>Gravador de áudio e vídeo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101714;
+      --panel: #1a2420;
+      --panel2: #202d27;
+      --text: #f3f6f4;
+      --muted: #acbbb3;
+      --green: #8ef0b0;
+      --red: #ff6f72;
+      --line: #34443b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px 14px 48px;
+      background: radial-gradient(ellipse at top, #24362c 0, var(--bg) 55%);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    main { max-width: 760px; margin: auto; }
+    header { padding: 12px 4px 18px; }
+    h1 { font-size: clamp(28px, 7vw, 40px); line-height: 1.1; margin: 6px 0 9px; }
+    h2 { margin: 0 0 6px; }
+    header p, .small { color: var(--muted); }
+    .eyebrow {
+      color: var(--green);
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      font-size: 13px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 18px;
+      margin: 12px 0;
+      box-shadow: 0 10px 30px #0002;
+    }
+
+    .row, .tabs, .actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .row > *, .actions > * { flex: 1; }
+    .tabs button { flex: 1; }
+
+    .control { display: grid; gap: 7px; margin: 12px 0; }
+    label { font-weight: 650; }
+
+    select, input[type="datetime-local"] {
+      width: 100%;
+      min-height: 48px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: var(--panel2);
+      color: var(--text);
+      font: inherit;
+    }
+
+    button, .button {
+      min-height: 48px;
+      padding: 12px 16px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--green);
+      color: #102017;
+      font: inherit;
+      font-weight: 750;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button.secondary {
+      background: #304239;
+      color: var(--text);
+      border: 1px solid #466051;
+    }
+
+    button.danger { background: var(--red); color: #2b0b0b; }
+    button:disabled { opacity: .48; cursor: not-allowed; }
+
+    .check {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      color: var(--muted);
+      margin: 12px 0;
+    }
+
+    .check input {
+      width: 21px;
+      height: 21px;
+      accent-color: var(--green);
+      flex: none;
+      margin: 1px 0;
+    }
+
+    .preview {
+      display: block;
+      width: 100%;
+      max-height: 360px;
+      object-fit: contain;
+      background: #080b09;
+      border-radius: 14px;
+    }
+
+    .status {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--panel2);
+      color: var(--muted);
+      margin-top: 12px;
+    }
+
+    .status.good { color: var(--green); }
+    .status.bad { color: #ffd0d0; background: #3b2525; }
+    .meter { font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 750; }
+    .hidden { display: none !important; }
+    .small { font-size: 14px; }
+    audio { width: 100%; margin-top: 12px; }
+    #saved { overflow-wrap: anywhere; }
+
+    .notice {
+      border-left: 3px solid #d5bb67;
+      padding-left: 12px;
+      color: #ded4ab;
+      font-size: 14px;
+    }
+
+    @media (min-width: 620px) {
+      body { padding: 32px 20px; }
+      .card { padding: 22px; }
+    }
+  </style>
+</head>
+
+<body>
+<main>
+  <header>
+    <div class="eyebrow">Gravador local</div>
+    <h1>Áudio e vídeo</h1>
+    <p>Grave pelo microfone e pela câmera. Os arquivos ficam neste dispositivo até você baixar ou compartilhar.</p>
+  </header>
+
+  <section class="card">
+    <div class="tabs">
+      <button id="audioTab" type="button">Áudio</button>
+      <button id="videoTab" class="secondary" type="button">Vídeo</button>
+    </div>
+
+    <div class="control">
+      <label for="quality">Qualidade</label>
+      <select id="quality">
+        <option value="standard">Padrão — arquivo menor</option>
+        <option value="high">Alta</option>
+        <option value="max">Máxima compatível</option>
+      </select>
+    </div>
+
+    <label class="check" id="silenceRow">
+      <input id="skipSilence" type="checkbox">
+      <span><b>Pular silêncio</b><br>Disponível no modo áudio; pausa a gravação durante trechos muito silenciosos.</span>
+    </label>
+
+    <label class="check hidden" id="videoAudioRow">
+      <input id="useVideoAudio" type="checkbox" checked>
+      <span>Incluir áudio do microfone no vídeo</span>
+    </label>
+
+    <div class="row">
+      <button id="allowBtn" type="button">Permitir microfone</button>
+    </div>
+
+    <div style="height: 8px"></div>
+    <video id="live" class="preview hidden" autoplay muted playsinline></video>
+
+    <div id="status" class="status" role="status">
+      Toque no botão para solicitar acesso ao dispositivo.
+    </div>
+
+    <div class="row" style="margin-top: 12px">
+      <div>
+        <div class="small">Estado</div>
+        <div id="state" class="meter">Pronto</div>
+      </div>
+      <div>
+        <div class="small">Tempo</div>
+        <div id="timer" class="meter">00:00:00</div>
+      </div>
+    </div>
+
+    <div class="actions" style="margin-top: 14px">
+      <button id="startBtn" type="button" disabled>Começar gravação</button>
+      <button id="stopBtn" type="button" class="danger" disabled>Parar e salvar</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Agendar início</h2>
+    <p class="small">Escolha a data e a hora. Mantenha esta página aberta e o celular ligado; o Android pode suspender páginas em segundo plano.</p>
+    <div class="control">
+      <label for="scheduleAt">Data e hora</label>
+      <input id="scheduleAt" type="datetime-local">
+    </div>
+    <div class="actions">
+      <button id="scheduleBtn" class="secondary" type="button" disabled>Agendar gravação</button>
+      <button id="cancelSchedule" class="secondary" type="button" disabled>Cancelar agendamento</button>
+    </div>
+    <div id="scheduleStatus" class="small" style="margin-top: 10px"></div>
+  </section>
+
+  <section class="card">
+    <h2>Ouvir, assistir e salvar</h2>
+    <p class="small">A gravação aparece aqui quando terminar.</p>
+    <audio id="playAudio" controls class="hidden"></audio>
+    <video id="playVideo" class="preview hidden" controls playsinline></video>
+    <div class="actions" style="margin-top: 12px">
+      <a id="downloadLink" class="button hidden" download="gravacao.webm"
+         style="text-align:center;text-decoration:none">Baixar gravação</a>
+      <button id="shareBtn" class="secondary hidden" type="button">Compartilhar</button>
+    </div>
+    <div id="saved" class="small" style="margin-top: 10px"></div>
+  </section>
+
+  <section class="card">
+    <p class="notice"><b>Limites:</b> o acesso à câmera e ao microfone exige HTTPS (ou localhost). O agendamento não funciona se fechar a página, suspender o navegador ou desligar o celular. A duração depende do espaço disponível, da bateria, da memória e dos limites do aparelho.</p>
+    <p class="small">Use as gravações respeitando a privacidade e as leis aplicáveis. O Android pode mostrar indicadores de câmera e microfone.</p>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  const audioTab = $("audioTab");
+  const videoTab = $("videoTab");
+  const allowBtn = $("allowBtn");
+  const live = $("live");
+  const statusBox = $("status");
+  const state = $("state");
+  const timer = $("timer");
+  const startBtn = $("startBtn");
+  const stopBtn = $("stopBtn");
+  const scheduleAt = $("scheduleAt");
+  const scheduleBtn = $("scheduleBtn");
+  const cancelSchedule = $("cancelSchedule");
+  const scheduleStatus = $("scheduleStatus");
+
+  let mode = "audio";
+  let stream = null;
+  let recorder = null;
+  let chunks = [];
+  let savedBlob = null;
+  let objectUrl = "";
+  let startTime = 0;
+  let tick = null;
+  let scheduleTimer = null;
+  let silenceTimer = null;
+  let audioContext = null;
+  let analyser = null;
+  let silentSince = 0;
+
+  function say(text, kind = "") {
+    statusBox.textContent = text;
+    statusBox.className = "status " + kind;
+  }
+
+  function releaseStream() {
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      stream = null;
+    }
+    live.srcObject = null;
+    live.classList.add("hidden");
+  }
+
+  function setMode(nextMode) {
+    if (recorder && recorder.state !== "inactive") return;
+
+    releaseStream();
+    mode = nextMode;
+    audioTab.className = mode === "audio" ? "" : "secondary";
+    videoTab.className = mode === "video" ? "" : "secondary";
+    $("silenceRow").classList.toggle("hidden", mode !== "audio");
+    $("videoAudioRow").classList.toggle("hidden", mode !== "video");
+    allowBtn.textContent = mode === "audio" ? "Permitir microfone" : "Permitir câmera";
+    startBtn.disabled = true;
+    scheduleBtn.disabled = true;
+    say(mode === "audio"
+      ? "Toque para permitir o acesso ao microfone."
+      : "Toque para permitir o acesso à câmera e, se marcado, ao microfone.");
+  }
+
+  function qualityWidth() {
+    return $("quality").value === "standard" ? 1280 :
+           $("quality").value === "high" ? 1920 : 3840;
+  }
+
+  function qualityHeight() {
+    return $("quality").value === "standard" ? 720 :
+           $("quality").value === "high" ? 1080 : 2160;
+  }
+
+  async function requestAccess() {
+    try {
+      releaseStream();
+
+      const isVideo = mode === "video";
+      const includeAudio = !isVideo || $("useVideoAudio").checked;
+
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: includeAudio,
+        video: isVideo ? {
+          facingMode: "environment",
+          width: { ideal: qualityWidth() },
+          height: { ideal: qualityHeight() }
+        } : false
+      });
+
+      if (isVideo) {
+        live.srcObject = stream;
+        live.classList.remove("hidden");
+      }
+
+      startBtn.disabled = false;
+      scheduleBtn.disabled = false;
+      say("Permissão concedida. Faça um teste curto antes de uma gravação importante.", "good");
+    } catch (error) {
+      releaseStream();
+      startBtn.disabled = true;
+      scheduleBtn.disabled = true;
+
+      let message = "Não foi possível acessar o dispositivo. Confira HTTPS e as permissões do navegador.";
+      if (error.name === "NotAllowedError") {
+        message = "Acesso negado. Libere câmera/microfone nas configurações do navegador e tente novamente.";
+      } else if (error.name === "NotFoundError") {
+        message = "Não encontrei a câmera ou o microfone solicitado.";
+      } else if (error.name === "NotReadableError") {
+        message = "Outro aplicativo pode estar usando a câmera ou o microfone. Feche-o e tente de novo.";
+      }
+
+      say(message, "bad");
+    }
+  }
+
+  function chooseMime() {
+    const choices = mode === "video"
+      ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+      : ["audio/webm;codecs=opus", "audio/webm"];
+
+    return choices.find(type => MediaRecorder.isTypeSupported(type)) || "";
+  }
+
+  function formatTime(seconds) {
+    const pad = n => String(n).padStart(2, "0");
+    return `\({pad(Math.floor(seconds / 3600))}:\){pad(Math.floor(seconds % 3600 / 60))}:${pad(seconds % 60)}`;
+  }
+
+  function updateTimer() {
+    timer.textContent = formatTime(Math.floor((Date.now() - startTime) / 1000));
+  }
+
+  function startSilenceCheck() {
+    if (mode !== "audio" || !$("skipSilence").checked || !stream) return;
+
+    try {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const source = audioContext.createMediaStreamSource(stream);
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+
+      const data = new Uint8Array(analyser.fftSize);
+      silentSince = 0;
+
+      silenceTimer = setInterval(() => {
+        if (!recorder || recorder.state === "inactive") return;
+
+        analyser.getByteTimeDomainData(data);
+
+        let sum = 0;
+        for (const value of data) {
+          const sample = (value - 128) / 128;
+          sum += sample * sample;
+        }
+
+        const rms = Math.sqrt(sum / data.length);
+        const quiet = rms < 0.018;
+
+        if (quiet) {
+          if (!silentSince) silentSince = Date.now();
+          if (Date.now() - silentSince > 1200 && recorder.state === "recording") {
+            recorder.pause();
+          }
+        } else {
+          silentSince = 0;
+          if (recorder.state === "paused") recorder.resume();
+        }
+      }, 180);
+    } catch {
+      say("Não foi possível ativar o pular silêncio neste navegador; a gravação pode continuar normalmente.", "bad");
+    }
+  }
+
+  function clearSilenceCheck() {
+    if (silenceTimer) clearInterval(silenceTimer);
+    silenceTimer = null;
+
+    if (audioContext) {
+      audioContext.close();
+      audioContext = null;
+    }
+    analyser = null;
+  }
+
+  function startRecording() {
+    if (!stream || (recorder && recorder.state !== "inactive")) return;
+
+    chunks = [];
+    savedBlob = null;
+
+    const mimeType = chooseMime();
+    const quality = $("quality").value;
+    const options = {};
+
+    if (mimeType) options.mimeType = mimeType;
